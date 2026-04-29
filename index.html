@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+    <title>LIFT PRO MAX | CORE ENGINE</title>
+
+    <style>
+        :root {
+            --blue: #003399; --red: #E30613; --green: #16a34a; --gold: #f59e0b;
+            --bg: #f1f5f9; --dark: #0f172a; --panel: #ffffff;
+            --shadow: 0 10px 15px -3px rgba(0,0,0,0.1);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', system-ui, sans-serif; }
+        
+        body { 
+            background: #000; 
+            min-height: 100vh; 
+            width: 100vw; 
+            display: flex; 
+            justify-content: center; 
+            overflow: hidden; 
+        }
+
+        .app { 
+            width: 100%; 
+            max-width: 500px; 
+            background: var(--bg); 
+            position: relative; 
+            display: flex; 
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        header {
+            background: var(--blue);
+            color: #fff;
+            padding: 25px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-radius: 0 0 25px 25px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            z-index: 10;
+        }
+
+        .screen { display: none; padding: 20px; flex: 1; overflow-y: auto; padding-bottom: 100px; }
+        .active { display: block; animation: fadeIn 0.3s ease; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .card {
+            background: var(--panel);
+            padding: 20px;
+            border-radius: 18px;
+            margin-bottom: 15px;
+            box-shadow: var(--shadow);
+            border-left: 6px solid var(--blue);
+        }
+
+        .nav {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            background: var(--dark);
+            border-radius: 20px;
+            display: flex;
+            padding: 10px;
+            justify-content: space-around;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+        }
+
+        .nav button {
+            background: none;
+            border: none;
+            color: #94a3b8;
+            font-size: 11px;
+            font-weight: 600;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+            transition: 0.3s;
+        }
+
+        .nav button.active-nav { color: #fff; transform: scale(1.1); }
+
+        button.primary {
+            background: var(--blue);
+            color: #fff;
+            border: none;
+            padding: 15px;
+            border-radius: 12px;
+            width: 100%;
+            font-weight: 700;
+            margin-top: 10px;
+        }
+
+        input {
+            width: 100%;
+            padding: 14px;
+            margin: 10px 0;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            font-size: 16px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="app">
+    <header>
+        <div>
+            <h1 style="font-size: 24px; letter-spacing: -1px;">LIFT PRO <span style="color:var(--red)">MAX</span></h1>
+            <p id="role-tag" style="font-size: 12px; opacity: 0.8;">Cloud Dispatch Active</p>
+        </div>
+    </header>
+
+    <div id="p-screen" class="screen active">
+        <div class="card">
+            <h3 style="margin-bottom:15px">Where to?</h3>
+            <input type="text" id="p-from" placeholder="Pickup Location">
+            <input type="text" id="p-to" placeholder="Destination">
+            <button class="primary" onclick="Passenger.request()">Confirm Booking</button>
+        </div>
+        <div id="p-list"></div>
+    </div>
+
+    <div id="d-screen" class="screen">
+        <h3 style="margin-bottom:15px">Available Loads</h3>
+        <div id="d-list"></div>
+    </div>
+
+    <div id="a-screen" class="screen">
+        <div class="card" style="background: var(--dark); color: #fff; border: none;">
+            <p>Today's Revenue</p>
+            <h2 id="a_rev" style="color: var(--green)">R 0</h2>
+        </div>
+        <div id="adminAudit"></div>
+    </div>
+
+    <div class="nav">
+        <button onclick="show('p-screen')" id="btn-p" class="active-nav">PASSENGER</button>
+        <button onclick="show('d-screen')" id="btn-d">DRIVER</button>
+        <button onclick="show('a-screen')" id="btn-a">ADMIN</button>
+    </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+<script>
+    // --- YOUR KEYS ---
+    const firebaseConfig = {
+        apiKey: "BGym4tSkFb7yGDHU9gITEwYH76xIyIh3BIhCeb0mQBwIhdBCYRyweDxhPd3BWoz7Zuy3l8V5f6yuYDqWT4J2Zmo",
+        authDomain: "lift-64a05.firebaseapp.com",
+        databaseURL: "https://lift-64a05-default-rtdb.firebaseio.com",
+        projectId: "lift-64a05",
+        storageBucket: "lift-64a05.appspot.com",
+        messagingSenderId: "471107790758",
+        appId: "1:471107790758:web:026efd6be1e94dce86543f"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    // --- NAVIGATION ---
+    function show(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active-nav'));
+        document.getElementById(id).classList.add('active');
+        document.getElementById('btn-' + id[0]).classList.add('active-nav');
+    }
+
+    // --- LOGIC ---
+    const Passenger = {
+        request() {
+            let p = document.getElementById('p-from').value;
+            let d = document.getElementById('p-to').value;
+            if(!p || !d) return alert("Fill in locations");
+
+            let rideId = Date.now();
+            db.ref('rides/' + rideId).set({
+                id: rideId,
+                p: p,
+                d: d,
+                status: 'Searching...',
+                price: Math.floor(Math.random() * 80) + 40
+            });
+
+            document.getElementById('p-from').value = '';
+            document.getElementById('p-to').value = '';
+        }
+    };
+
+    const Driver = {
+        accept(id) {
+            db.ref('rides/' + id).update({ status: 'Accepted' });
+        }
+    };
+
+    // --- LIVE SYNC ENGINE (Synchronizes your UI with the Cloud) ---
+    db.ref('rides').on('value', (snapshot) => {
+        const rides = snapshot.val() || {};
+        
+        // Update Passenger List
+        let phtml = '';
+        for(let id in rides) {
+            let r = rides[id];
+            phtml += `<div class="card"><b>${r.p} → ${r.d}</b><p>${r.status}</p></div>`;
+        }
+        document.getElementById('p-list').innerHTML = phtml;
+
+        // Update Driver List
+        let dhtml = '';
+        for(let id in rides) {
+            let r = rides[id];
+            if(r.status === 'Searching...') {
+                dhtml += `<div class="card"><b>${r.p} → ${r.d}</b><p>R${r.price}</p>
+                          <button class="primary" onclick="Driver.accept('${id}')" style="background:var(--green)">ACCEPT</button></div>`;
+            }
+        }
+        document.getElementById('d-list').innerHTML = dhtml;
+
+        // Update Admin Audit
+        let ahtml = '', totalRev = 0;
+        for(let id in rides) {
+            let r = rides[id];
+            if(r.status === 'Accepted') totalRev += r.price;
+            ahtml += `<div class="card"><b>${r.status}</b><p>${r.p} to ${r.d}</p></div>`;
+        }
+        document.getElementById('adminAudit').innerHTML = ahtml;
+        document.getElementById('a_rev').textContent = 'R ' + totalRev;
+    });
+
+</script>
+</body>
+</html>
